@@ -31,9 +31,9 @@ jobs:
           - { os: ubuntu-latest, project: chrome, install: chrome }
           - { os: ubuntu-latest, project: android, install: chromium }
           - { os: windows-latest, project: edge, install: msedge }
-          - { os: macos-latest, project: firefox, install: firefox }
-          - { os: macos-latest, project: webkit, install: webkit }
-          - { os: macos-latest, project: iphone, install: webkit }
+          - { os: ubuntu-latest, project: firefox, install: firefox }
+          - { os: ubuntu-latest, project: webkit, install: webkit }
+          - { os: ubuntu-latest, project: iphone, install: webkit }
     name: "${{ matrix.project }}"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
@@ -49,6 +49,24 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v7
         with: { name: "failures-${{ matrix.project }}", path: test-results }
+
+  # A real Mac as well. These machines are often all taken, so publishing does not wait for this one.
+  mac:
+    needs: build
+    continue-on-error: true
+    strategy: { fail-fast: false, matrix: { project: [webkit, iphone] } }
+    name: "${{ matrix.project }} on a Mac"
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with: { name: site, path: dist }
+      - run: npx playwright install --with-deps webkit
+      - run: npx playwright test --project=${{ matrix.project }}
 
   deploy:
     if: github.ref == 'refs/heads/main'

@@ -68,7 +68,7 @@ function Notebook() {
 }
 const Glossary = () => <><p className="small">Our definitions of words as Haanel uses them.</p><dl>{GLOSSARY.map(g => <div key={g.term}><dt>{g.term}</dt><dd>{g.means}<span className="refs">{g.at.map(([p, r]) => <Ref key={`${p}${r}`} part={p} at={r} />)}</span></dd></div>)}</dl></>
 function Settings() {
-  const s = useSaved(), still = s.still ?? document.documentElement.classList.contains('still')
+  const s = useSaved(), still = s.still ?? /\b(still|rest)\b/.test(document.documentElement.className)
   return <>
     <fieldset className="choice"><legend>Motion</legend><div>
       <label className={!still ? 'on' : ''}><input type="radio" name="motion" checked={!still} onChange={() => save({ still: false })} /><span>Moving pictures</span></label>

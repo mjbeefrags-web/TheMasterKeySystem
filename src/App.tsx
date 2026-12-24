@@ -30,7 +30,7 @@ export function App() {
   useLayoutEffect(() => { const st = openEngine(canvas.current!); setOk(st.ok); document.documentElement.classList.toggle('flat', !st.ok); setReady(true); st.onCrawl = () => setCrawl(true) }, [])
   useEffect(() => { const f = () => { moved.current = true; openPanel(null); set(route()) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   useEffect(() => {
-    const q = matchMedia('(prefers-reduced-motion: reduce)'), f = () => { const v = s.still ?? (crawl || systemStill()); getEngine()?.setStill(v); setStill(v); document.documentElement.classList.toggle('still', v) }
+    const q = matchMedia('(prefers-reduced-motion: reduce)'), f = () => { const v = s.still ?? systemStill(), rest = crawl && s.still === null; getEngine()?.setStill(v); getEngine()?.freeze(rest); document.documentElement.classList.toggle('rest', rest); setStill(v); document.documentElement.classList.toggle('still', v) }
     f(); q.addEventListener('change', f); return () => q.removeEventListener('change', f)
   }, [s.still, ready, crawl])
   useEffect(() => { const e = getEngine(); if (e) e.pace = s.pace }, [s.pace, ready])
@@ -42,10 +42,12 @@ export function App() {
     if (at.id) requestAnimationFrame(() => jump(at.id))
     else { scrollTo({ top: 0, behavior: 'instant' }); if (moved.current) document.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true }) }
   }, [at, ready, have])
+  const flow = ok && !still && s.words !== 'page', was = useRef(flow)
+  useLayoutEffect(() => { if (was.current !== flow) { was.current = flow; getEngine()?.resume() } }, [flow])
   const c = have === at.part ? PARTS[at.part] : undefined
   return <><a className="skip" href="#main" onClick={e => { e.preventDefault(); document.querySelector<HTMLElement>('h1')?.focus() }}>Skip to the text</a>
     <canvas ref={canvas} aria-hidden="true" />
     {!ok && <p className="notice">This browser cannot draw the moving pictures, so you are seeing the text alone. The lessons, questions and exercises are complete without them.</p>}
-    {crawl && s.still === null && <p className="slow" role="status">This device draws the places slowly, so they are standing still. You can start them moving in Settings.</p>}
-    <Bar part={c ? at.part : 0} /><Flow.Provider value={ok && !still && s.words !== 'page'}>{ready && (c ? <Chapter key={at.part} c={c} /> : at.part >= 1 && at.part <= 24 ? <main className="blank"><h1 tabIndex={-1}>Part {WORDS[at.part]}</h1></main> : <Cover />)}</Flow.Provider><Panels /></>
+    {crawl && s.still === null && <p className="slow" role="status">This device draws the places slowly, so the picture rests while you read. You can start them moving in Settings.</p>}
+    <Bar part={c ? at.part : 0} /><Flow.Provider value={flow}>{ready && (c ? <Chapter key={at.part} c={c} /> : at.part >= 1 && at.part <= 24 ? <main className="blank"><h1 tabIndex={-1}>Part {WORDS[at.part]}</h1></main> : <Cover />)}</Flow.Provider><Panels /></>
 }

@@ -57,7 +57,7 @@ export class Engine {
     this.worker = new Worker(new URL('../engine/forms.worker.ts', import.meta.url), { type: 'module' })
     this.worker.onmessage = e => { const { name, pos, alt, meta } = e.data; Object.values(this.world?.swarms ?? {}).forEach(s => { if (s.form === name && !s.points) s.fill({ pos, alt, meta }) }); this.stir() }
     this.ratio = Math.min(devicePixelRatio || 1, drawnByCpu ? 0.5 : this.high ? 1.75 : this.climb ? 0.55 : 1.4); this.resize()
-    addEventListener('resize', this.resize); for (const e of ['scroll', 'pointermove', 'pointerdown', 'keydown', 'input', 'click']) addEventListener(e, this.stir, { passive: true }); addEventListener('pointermove', e => { this.ptr.x = e.clientX / innerWidth * 2 - 1; this.ptr.y = 1 - e.clientY / innerHeight * 2 }, { passive: true })
+    addEventListener('resize', this.resize); for (const e of ['scroll', 'pointermove', 'pointerdown', 'keydown', 'input', 'click']) addEventListener(e, () => this.frozen && /scroll|move|key/.test(e) ? this.wake() : this.stir(), { passive: true }); addEventListener('pointermove', e => { this.ptr.x = e.clientX / innerWidth * 2 - 1; this.ptr.y = 1 - e.clientY / innerHeight * 2 }, { passive: true })
     const stop = () => { if (this.drift === 'on') this.setDrift('off') }
     addEventListener('wheel', stop, { passive: true }); addEventListener('touchmove', stop, { passive: true }); addEventListener('keydown', this.keys); addEventListener('keydown', e => { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End', 'Tab'].includes(e.key)) stop() })
     document.addEventListener('visibilitychange', this.wake); this.wake()
@@ -80,6 +80,11 @@ export class Engine {
   look(swarm: string, l: Look) { this.looks.set(swarm, l); this.world?.swarms[swarm]?.show(l); this.stir() }
   value(k: string) { return this.p[k] ?? 0 }
   setStill(v: boolean) { this.still = v; this.stir() }
+  /** The machine cannot keep up with this place: hold the picture between passages, and give all its time to the words. */
+  frozen = false; private drawn = NaN; private index = 0
+  freeze(v: boolean) { if (this.frozen === v) return; this.frozen = v; this.settled = performance.now() + 900; this.stir() }
+  /** The words changed form, so the page changed length: go back to the passage you were on. */
+  resume() { const b = this.beats.length ? (this.measure(), this.beats[Math.min(this.index, this.beats.length - 1)]) : undefined; if (!b || !this.index) return; this.snap = true; scrollTo({ top: this.spot(b.el), behavior: 'instant' }) }
   setDrift(d: 'off' | 'on' | 'wait') { if (d === 'on') this.carry = scrollY; this.drift = d; document.documentElement.classList.toggle('carried', d === 'on'); this.onDrift?.(d); this.wake() }
   setSitting(v: boolean) { this.sitting = v; document.documentElement.classList.toggle('sitting', v) }
   private carryOn(dt: number) {
@@ -114,7 +119,7 @@ export class Engine {
   }
   private dirty = true; private rise = 0; private riseTo = 0; private snap = false
   /** close the eyes for a moment, and open them somewhere else */
-  blink() { this.veil = 1; this.snap = true }
+  blink() { if (!this.frozen) this.veil = 1; this.snap = true }
   measure() { this.dirty = false; for (const b of this.beats) if (b.reader) { b.reader.measure(); b.el.style.setProperty('--hold', `${Math.round(b.reader.total + 330)}px`) } for (const b of this.beats) { b.words.style.top = `${Math.min(0, innerHeight - b.words.offsetHeight)}px`; b.top = b.el.offsetTop; b.hold = Math.max(1, b.el.offsetHeight - innerHeight); b.read = b.secs ?? 2.4 + (b.words.textContent ?? '').split(' ').length / 3.1 } this.beats.sort((a, b) => a.top - b.top) }
   /** scroll position at which a beat is fully here */
   spot(el: HTMLElement) { this.measure(); const b = this.beats.find(x => x.el === el); return b ? b.top + b.hold * (b.reader ? this.span(b)[0] + 0.004 : 0.5) : 0 }
@@ -123,12 +128,13 @@ export class Engine {
     const B = this.beats; if (!B.length) return 0
     const mid = (b: Beat) => b.top + b.hold * 0.5
     if (y <= mid(B[0])) return B[0].at
-    for (let i = 0; i < B.length - 1; i++) { const a = mid(B[i]), b = mid(B[i + 1]); if (y < b) { if (this.still) return y < B[i + 1].top ? B[i].at : B[i + 1].at; return B[i].at + (B[i + 1].at - B[i].at) * (y - a) / (b - a) } }
+    for (let i = 0; i < B.length - 1; i++) { const a = mid(B[i]), b = mid(B[i + 1]); if (y < b) { if (this.still || this.frozen) return y < B[i + 1].top ? B[i].at : B[i + 1].at; return B[i].at + (B[i + 1].at - B[i].at) * (y - a) / (b - a) } }
     return B[B.length - 1].at
   }
   private placeWords() {
     const w = this.world, y = scrollY, tall = innerWidth < 860; this.reading = false
     this.beats.forEach((b, i) => {
+      if (y >= b.top - innerHeight / 2) this.index = i
       const q = (this.s - b.top) / b.hold, far = q < -0.6 || q > 1.6
       if (far) { if (b.words.style.opacity !== '0') { b.words.style.opacity = '0'; b.words.classList.remove('here') } return }
       const last = i === this.beats.length - 1, first = i === 0, edge = this.edge(b)
@@ -155,7 +161,7 @@ export class Engine {
   wake = () => { if (!this.raf && this.ok && !document.hidden) { this.last = performance.now(); this.raf = requestAnimationFrame(this.tick) } }
   /** Keep it smooth on slow machines: fewer pixels first, then fewer sparks, and if even that crawls, pictures that stand still. */
   private speed(raw: number) {
-    if (raw > 1.5 || !this.ready || this.still || performance.now() < this.settled) return
+    if (raw > 1.5 || !this.ready || this.still || this.frozen || performance.now() < this.settled) return
     this.slow += raw; if (++this.frames < 90 && this.slow < 1.5) return
     const avg = this.slow / this.frames; this.slow = 0; this.frames = 0; this.strikes = avg > 0.036 ? 2 : avg > 0.022 ? this.strikes + 1 : 0
     this.easy = avg < 0.0172 ? this.easy + 1 : 0
@@ -175,10 +181,10 @@ export class Engine {
     if (!this.still) this.t += dt
     this.breath = this.still ? 0.5 : breathing(this.t); this.hush = near(this.hush, this.sitting ? 1 : 0, this.still ? 1e3 : 1.2, dt); this.carryOn(dt)
     if (this.snap) { this.snap = false; this.s = scrollY; this.u = this.where(scrollY) }
-    this.s = this.still || Math.abs(scrollY - this.s) > innerHeight * 6 ? scrollY : near(this.s, scrollY, 7, dt)
-    this.u = near(this.u, this.where(this.s), this.still ? 1e3 : 5, dt)
+    this.s = this.still || Math.abs(scrollY - this.s) > innerHeight * 6 ? scrollY : near(this.s, scrollY, 7, Math.min(0.25, raw))
+    this.u = near(this.u, this.where(this.s), this.still || this.frozen ? 1e3 : 5, dt)
     this.placeWords(); this.watchers.forEach(f => f(this.u))
-    const w = this.world; if (w && (!this.still || now < this.busy)) { this.speed(raw); this.draw(w, dt) }
+    const w = this.world; if (w && (this.still ? now < this.busy : !this.frozen || now < this.busy || Math.abs(this.u - this.drawn) > 1e-4)) { this.drawn = this.u; this.speed(raw); this.draw(w, dt) }
     this.raf ||= requestAnimationFrame(this.tick) // a resize above may have asked for the next frame already; never run two loops
   }
   private ray = new THREE.Raycaster()
@@ -186,7 +192,7 @@ export class Engine {
     const P = this.ptr, C = this.camera, h = this.canvas.clientHeight || innerHeight, tall = innerHeight / innerWidth
     P.sx = near(P.sx, P.x, 4, dt); P.sy = near(P.sy, P.y, 4, dt)
     for (const k in this.want) this.p[k] = near(this.p[k] ?? this.want[k], this.want[k], this.still ? 1e3 : w.rate[k] ?? 1.6, dt)
-    const k = travel(w.keys, this.u), sway = this.still ? 0 : 1, frame = { u: this.u, dt, t: this.t, still: this.still, breath: this.breath, x: P.sx, y: P.sy, tall, p: this.p, ray: this.ray.ray }
+    const k = travel(w.keys, this.u), sway = this.still ? 0 : 1, frame = { u: this.u, dt, t: this.t, still: this.still || this.frozen, breath: this.breath, x: P.sx, y: P.sy, tall, p: this.p, ray: this.ray.ray }
     w.eye(k, frame); w.at.set(...k.pos)
     const bob = this.still ? 0 : (this.breath - 0.5) * (0.05 + 0.1 * this.hush); C.position.set(k.pos[0], k.pos[1] + bob, k.pos[2]); C.up.set(0, 1, 0); C.lookAt(...k.look)
     C.rotateY(-P.sx * 0.045 * sway); C.rotateX(P.sy * 0.03 * sway); C.rotateZ(k.roll)

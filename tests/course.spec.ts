@@ -16,9 +16,10 @@ test('the cover opens the course', async ({ page }) => {
   const bad = listen(page)
   await page.goto('./')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  // pressed directly: the words drift a little, and a robot that waits for them to hold still scrolls the page away
   await page.getByRole('button', { name: /^Look at Part Five,/ }).evaluate((b: HTMLElement) => b.click())
   await expect(page.getByRole('link', { name: 'Enter Part Five' })).toBeVisible()
-  await page.getByRole('link', { name: 'Enter Part Five' }).click()
+  await page.getByRole('link', { name: 'Enter Part Five' }).evaluate((a: HTMLElement) => a.click())
   await expect(page.getByRole('heading', { level: 1 })).toContainText('The Power of Thought')
   expect(bad).toEqual([])
 })

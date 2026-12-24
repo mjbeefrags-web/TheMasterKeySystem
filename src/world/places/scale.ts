@@ -1,0 +1,69 @@
+import type { V3 } from '../../engine/types'
+import { Swarm, bell, clamp, near, smooth, u } from '../Swarm'
+import { Traced } from '../Traced'
+import { travel, type Frame, type Key, type Phase } from '../World'
+
+const k = (x: number, pos: V3, look: V3): Key => ({ u: x, pos, look, fov: 52 })
+const STAGE: [number, Key[]][] = [
+  [2.85, [k(0, [0, 2.1, 9], [0, 2.4, -6]), k(1, [-0.9, 1.9, 5], [0.4, 1.9, -8]), k(1.8, [0.5, 2, 5.2], [0, 1.9, 0]), k(2, [0, 2.2, 5.8], [0, 2.1, 0]), k(2.45, [0, 2.5, 5.2], [0, 1.25, 0]), k(2.7, [0.2, 2.2, 4], [1, 1.9, 0]), k(2.85, [1.15, 1.95, 0.75], [1.2, 1.86, 0])]],
+  [3.85, [k(2.85, [0, 0, 17], [0, 0, 0]), k(3, [0, 0.6, 9.5], [0, 0.9, 0]), k(3.45, [0, 0.6, 11.5], [0, 0.1, 0]), k(3.7, [3, 1, 7.6], [0, 0, 0]), k(3.85, [0, 0, 0.6], [0, 0, 0])]],
+  [4.85, [k(3.85, [0, 0, 12], [0, 0, -8]), k(4, [0.3, 0.2, 4], [0, 0.4, -8]), k(4.45, [0, 0.8, 2.4], [0, -1.3, -6]), k(4.7, [-0.6, 0, 0.5], [-1.4, 0, -12]), k(4.85, [0, 0, -9], [0, 0, -20])]],
+  [5.85, [k(4.85, [0, 4, 14], [0, 1, 0]), k(5, [0, 2, 9], [0, 2.1, 0]), k(5.45, [0, 3, 8.6], [0, 0.7, 0]), k(5.7, [2.6, 1.7, 7.4], [0, 1.4, 0]), k(5.85, [0.2, 1.7, 1.6], [0, 1.6, 0])]],
+  [99, [k(5.85, [0, 1, -11.6], [0, 0.7, -16]), k(6, [0, 2.6, -9.4], [0, 1.7, -16]), k(6.45, [0, 5.0, -11.4], [0, -0.7, -15.4]), k(6.74, [-1.6, 2.4, -10], [0.4, 1.4, -18]), k(7, [0.6, 2.2, -9], [0, 1.7, -20]), k(7.95, [-0.6, 2.2, -10], [0, 1.7, -20]), k(8.7, [0, 2.4, -10.6], [0, 1.4, -18]), k(9.2, [0.7, 2.3, -13], [0.5, 1.9, -16]), k(9.7, [0.6, 1.7, -14], [0.45, 1.0, -16]), k(10, [0.5, 0.95, -15], [0.45, 0.5, -16])]],
+]
+/** PART FOURTEEN. A greenhouse; and then smaller, and smaller, and out again. */
+export default class Scale extends Traced {
+  bloom = { strength: 0.2, radius: 0.6, threshold: 0.86 }
+  post = { grain: 0.03, vig: 0.4, bend: 0 }
+  params = { side: 0, va: 0.9, vb: 0.9, cloud: 0, job: -1, act: 0, fall: 0, mis: 1, t1: 0.2, t2: 0.4, lit: 0 }
+  rate = { va: 0.42, vb: 0.42, side: 2.4, job: 60, act: 0.9, fall: 1.1, mis: 2.4, t1: 5, t2: 5 }
+  keys: Key[] = [{ u: 0, pos: [0, 2, 9], look: [0, 2, 0], fov: 52 }, { u: 10, pos: [0, 2, 9], look: [0, 2, 0], fov: 52 }]
+  constructor(high: boolean) {
+    super(); Object.assign(this.U, { uSt: u(0), uDrip: u(0) })
+    this.field({ steps: 96, far: 70, stride: 0.8,
+      extra: /* glsl */`
+        float plant(vec3 p, float v) { p.x -= (1.0 - v) * 0.16 * p.y * p.y; float H = mix(1.35, 1.95, v), d = seg(p, vec3(0.0), vec3(0.0, H, 0.0), 0.035 + 0.02 * v); for (int i = 0; i < 7; i++) { float f = float(i); vec3 q = p - vec3(0.0, H * (0.26 + 0.11 * f), 0.0); q.xz = rot(f * 2.4) * q.xz; q.xy = rot(mix(-1.25, 0.42, v)) * q.xy; float L = 0.62 - 0.04 * f; d = min(d, egg(q - vec3(L, 0.0, 0.0), vec3(L, 0.035 + 0.03 * abs(q.z), 0.26 * mix(0.45, 1.0, v))) * 0.7); } return d; }
+        float bush(vec3 p, float s) { float a = atan(p.x, p.z), n = 0.8976, r = length(p.xz), d = 1e5; for (int l = 0; l < 2; l++) { float b = mod(a + float(l) * 0.45 + s + n * 0.5, n) - n * 0.5; vec3 q = vec3(r * sin(b), p.y - 0.12 - 0.35 * float(l), r * cos(b)); q.yz = rot(-0.75 - 0.3 * float(l)) * q.yz; d = min(d, egg(q - vec3(0.0, 0.0, 0.45), vec3(0.17, 0.03, 0.46)) * 0.7); } return d; }
+        float pool(vec2 p) { float w = 0.0; for (int i = 0; i < 3; i++) { float a = float(i) * 2.0944, f = i == 0 ? 1.0 : i == 1 ? 1.0 + 0.5 * p_t1 : 1.0 + 0.6667 * p_t2; w += sin(length(p - 1.5 * vec2(sin(a), cos(a))) * 9.0 * f - uTime * 1.6); } return mix(w / 3.0, vn(p * 5.0 + uTime * 0.9) * 1.8 - 0.9, p_mis * 0.75); }`,
+      map: /* glsl */`float map(vec3 p) { float d = 1e5; M = 0.0; vec3 q;
+        if (uSt < 0.5 || uSt > 3.5) { put(d, p.y, 1.0); float ax = abs(p.x); q = vec3(ax, p.y - 0.8, p.z); float R = length(q.xy);
+          put(d, max(max(abs(R - 5.2) - 0.05, abs(mod(p.z, 2.6) - 1.3) - 0.05), -p.y), 2.0); float a = atan(q.x, q.y), n = 0.3142; put(d, max(abs(R - 5.2) - 0.03, abs(mod(a, n) - n * 0.5) * R - 0.03), 2.0); put(d, max(box(vec3(ax - 5.1, p.y - 0.45, 0.0), vec3(0.14, 0.45, 9.0)), -1.0), 3.0);
+          put(d, box(vec3(ax - 3.5, p.y - 0.86, 0.0), vec3(0.85, 0.06, 99.0)), 3.0); float zc = floor(p.z / 1.25), h = hash(vec2(zc, sign(p.x))); q = vec3(ax - 3.4, p.y - 0.95, mod(p.z, 1.25) - 0.625); if (q.y > -0.2 && q.y < 1.9) { float s = 0.8 + 0.7 * h; put(d, bush(q / s, h * 6.0) * s * 0.8, 4.0 + 0.4 * h); } d = min(d, max(d, 0.0)); d = min(d, 0.35 + max(0.0, min(mod(p.z, 1.25), 1.25 - mod(p.z, 1.25))) + step(ax, 2.0) * (2.2 - ax) + step(2.0, p.y) * 0.5);
+          if (abs(p.z) < 3.0) { put(d, box(p - vec3(0.0, 0.42, 0.0), vec3(1.95, 0.42, 0.55)) - 0.03, 3.0); for (int i = 0; i < 2; i++) { float sx = i == 0 ? -1.15 : 1.15; q = p - vec3(sx, 0.86, 0.0); put(d, max(length(q.xz) - 0.30 - 0.12 * q.y, abs(q.y - 0.17) - 0.18), 5.0); put(d, plant(q - vec3(0.0, 0.3, 0.0), i == 0 ? p_va : p_vb), i == 0 ? 6.0 : 7.0); } }
+          if (p.z < -11.0 && p.z > -21.0) { q = p - vec3(0.0, 0.0, -16.0); float r = length(q.xz); put(d, max(abs(r - 2.65) - 0.2, abs(q.y - 0.35) - 0.35) - 0.03, 3.0); put(d, max(r - 2.6, abs(q.y - 0.44) - 0.02), 8.0); put(d, seg(q, vec3(0.45, 1.9, 0.0), vec3(2.0, 2.6, -1.4), 0.03), 6.5); vec3 w = q - vec3(0.45, 1.86, 0.0); w.xy = rot(0.7) * w.xy; put(d, egg(w, vec3(0.55, 0.04, 0.24)) * 0.7, 6.5); put(d, length(q - vec3(0.02, 1.42 - 1.0 * uDrip, 0.0)) - 0.075, 9.0); }
+          return d; }
+        if (uSt < 1.5) return 1e4;
+        if (uSt < 2.5) { float r = length(p.xy), a = atan(p.y, p.x); vec2 g = vec2(a * 2.55, p.z * 0.55); float bump = abs(sin(g.x * 1.5)) * abs(sin(g.y * 1.5708 + 1.57 * step(0.5, fract(g.x * 1.5 / 6.2832)))); put(d, 4.1 - r - 0.30 * sqrt(max(bump, 0.0)), 10.0); vec3 wd = p - vec3(-3.4, 0.7, -5.0); float hurt = p_job > 0.5 && p_job < 1.5 ? 1.0 - p_act : 0.0; if (hurt > 0.01) d = max(d, 1.5 * hurt - length(wd * vec3(0.7, 1.0, 0.8)));
+          float zz = p.z - uTime * (p_job > -0.5 && p_job < 0.5 ? 2.2 : 0.9), zc = floor(zz / 2.6); for (int i = 0; i < 2; i++) { float h = hash(vec2(zc, float(i))), h2 = hash(vec2(zc + 9.0, float(i))); float an = h * 6.28, rr = 0.9 + 1.7 * h2; q = vec3(p.xy - rr * vec2(cos(an), sin(an)), mod(zz, 2.6) - 1.3 - (h - 0.5) * 0.9); q.yz = rot(h * 7.0 + uTime * 0.3) * q.yz; q.xy = rot(h2 * 5.0) * q.xy; float c = egg(q, vec3(0.52, 0.19, 0.52)); c = smax(c, 0.30 - length(q * vec3(1.0, 1.0, 1.0) - vec3(0.0, 0.36, 0.0)), 0.12); put(d, c * 0.8, 11.0); } d = min(d, 0.3 + min(mod(zz, 2.6), 2.6 - mod(zz, 2.6)));
+          if (p_job > 1.5) { vec3 c = vec3(1.7, 0.0, -4.6); float e = p_act; vec3 gp = mix(vec3(-1.5, 0.9, -4.2), c, e); q = p - c; put(d, (length(q) - 1.05 - 0.22 * vn3(q * 1.7 + uTime * 0.3) - 0.0) * 0.8, 12.0); q = p - gp; float sp = length(q) - 0.42 * (1.0 - 0.6 * smoothstep(0.7, 1.0, e)); if (p_job < 2.5) sp -= 0.14 * pow(abs(sin(q.x * 9.0) * sin(q.y * 9.0) * sin(q.z * 9.0)), 0.6); if (e < 0.8) { float sm = smin(d, sp * 0.8, 0.5 * step(0.2, e)); if (sp * 0.8 < d) M = p_job < 2.5 ? 13.0 : 14.0; d = min(d, sm); } }
+          return d; }
+        { float r = length(p.xz), fy = mix(2.5, -1.4, p_fall); float rip = 0.16 * p_fall * sin(r * 3.4 - uTime * 2.6) * exp(-r * 0.22); float w = p.y - rip - 0.10 * sin(p.x * 0.5 + uTime * 0.6) * sin(p.z * 0.4 - uTime * 0.5) - 0.05 * vn(p.xz * 1.2 + uTime * 0.3); float b = length(p - vec3(0.0, fy + (1.0 - p_fall) * 0.05 * sin(uTime * 1.3), 0.0)) - 0.95; M = 15.0; d = smin(w, b, 0.7 * smoothstep(0.1, 0.4, p_fall) + 0.02); if (b < w) M = 16.0; return d * 0.85; } }`,
+      sky: /* glsl */`vec3 sky(vec3 rd) { if (uSt < 0.5 || uSt > 3.5) { float h = max(rd.y, 0.0); vec3 c = mix(vec3(0.93, 0.95, 0.84), vec3(0.58, 0.78, 0.82), smoothstep(0.0, 0.8, h)); float t = smoothstep(0.35, 0.15, h + 0.12 * fbm(vec2(atan(rd.x, -rd.z) * 5.0, 1.0))); c = mix(c, vec3(0.66, 0.80, 0.66), t * 0.8); float s = max(dot(rd, normalize(vec3(-0.5, 0.65, -0.5))), 0.0); return c + vec3(1.0, 0.92, 0.7) * pow(s, 20.0) * 0.5; }
+          if (uSt < 1.5) return mix(vec3(0.012, 0.055, 0.050), vec3(0.03, 0.12, 0.10), fbm(rd.xy * 2.0 + uTime * 0.02)); if (uSt < 2.5) return vec3(0.90, 0.42, 0.36); float h = max(rd.y, 0.0); vec3 c = mix(vec3(0.72, 0.86, 0.82), vec3(0.18, 0.52, 0.66), smoothstep(0.0, 0.5, h)); float s = max(dot(rd, normalize(vec3(0.3, 0.22, -1.0))), 0.0); return c + vec3(1.0, 0.9, 0.7) * (pow(s, 60.0) * 0.35 + smoothstep(0.9975, 0.9985, s) * 0.5); }`,
+      shade: /* glsl */`vec3 shade(vec3 p, vec3 n, vec3 rd, float t, float m) { vec3 c, r = reflect(rd, n); float fr = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
+          if (m > 14.5) { vec3 s = sky(vec3(r.x, abs(r.y), r.z)); vec3 deep = mix(vec3(0.05, 0.34, 0.38), vec3(0.20, 0.60, 0.58), clamp(n.y * 0.5 + p.y * 0.2, 0.0, 1.0)); vec3 o = mix(deep, s, 0.18 + 0.75 * fr); if (m > 15.5) { vec3 f = refract(rd, n, 0.75); f.y = -f.y; o = mix(sky(vec3(f.x, abs(f.y), f.z)) * vec3(0.80, 0.98, 0.96), s, 0.12 + 0.7 * fr); o = mix(o, deep, smoothstep(0.15, -0.35, f.y) * 0.75); } vec3 L = normalize(vec3(0.3, 0.42, -1.0)); o += vec3(1.0, 0.95, 0.8) * pow(max(dot(r, L), 0.0), 60.0); return mix(o, sky(vec3(rd.x, 0.02, rd.z)), 1.0 - exp(-t * 0.02)); }
+          float ao = open(p, n, m > 9.5 ? 0.6 : 0.5); // asked for once: every call is another copy of the place to compile
+          if (m > 9.5) { if (m < 10.5) { c = mix(vec3(0.74, 0.22, 0.24), vec3(0.98, 0.62, 0.52), ao); if (p_job > 0.5 && p_job < 1.5) c = mix(c, vec3(0.40, 0.04, 0.08), (1.0 - p_act) * smoothstep(1.9, 0.9, length((p - vec3(-3.4, 0.7, -5.0)) * vec3(0.7, 1.0, 0.8)))); } else if (m < 11.5) { c = vec3(0.80, 0.10, 0.12); if (p_job > -0.5 && p_job < 0.5) c = vec3(1.0, 0.26, 0.20); } else if (m < 12.5) c = vec3(0.98, 0.94, 0.86); else if (m < 13.5) c = vec3(0.26, 0.42, 0.22); else c = vec3(0.45, 0.40, 0.42);
+            vec3 L = normalize(vec3(-0.3, 0.6, 0.7)); vec3 o = c * (0.50 + 0.55 * max(dot(n, L), 0.0)) * (0.55 + 0.45 * ao) + vec3(1.0, 0.72, 0.62) * fr * 0.35; return mix(sky(rd), o, exp(-t * 0.055)); }
+          vec3 L = normalize(vec3(-0.5, 0.75, -0.28)); float sun = 1.0;
+          if (m < 1.5) { c = mix(vec3(0.62, 0.58, 0.48), vec3(0.74, 0.70, 0.58), hash(floor(p.xz * vec2(1.6, 1.2) + vec2(0.5 * mod(floor(p.z * 1.2), 2.0), 0.0)))); } else if (m < 2.5) c = vec3(0.86, 0.90, 0.86); else if (m < 3.5) c = mix(vec3(0.62, 0.50, 0.38), vec3(0.78, 0.68, 0.54), vn3(p * vec3(1.0, 8.0, 3.0))); else if (m < 4.6) { c = mix(vec3(0.16, 0.42, 0.20), vec3(0.42, 0.66, 0.26), fract(m * 2.5)); } else if (m < 5.5) c = vec3(0.74, 0.38, 0.26); else if (m < 7.5) { float v = m < 6.2 ? p_va : m > 6.8 ? p_vb : 0.9; c = mix(vec3(0.62, 0.50, 0.26), vec3(0.26, 0.60, 0.22), v); } else if (m < 8.5) { float h = pool(p.xz - vec2(0.0, -16.0)); vec2 e = vec2(0.03, 0.0); vec3 w = normalize(vec3(h - pool(p.xz + e - vec2(0.0, -16.0)), 0.16, h - pool(p.xz + e.yx - vec2(0.0, -16.0)))); vec3 q = reflect(rd, w); c = mix(vec3(0.08, 0.36, 0.34), vec3(0.72, 0.92, 0.82), smoothstep(-0.7, 0.9, h)); return mix(c, sky(vec3(q.x, abs(q.y), q.z)), 0.25 + 0.4 * fr) + vec3(1.0, 0.9, 0.6) * pow(max(dot(q, L), 0.0), 24.0) * 0.7; } else return mix(vec3(0.7, 0.92, 0.9), vec3(1.0), fr);
+          if (abs(p.z) < 2.4 && abs(p.x) < 2.6 && p.y > 0.3) sun = clamp(1.0 + p_side * p.x * 1.4, 0.06, 1.4) ; else if (abs(p_side) > 0.02 && abs(p.z) < 3.0 && abs(p.x) < 2.6) sun = clamp(1.0 + p_side * p.x, 0.3, 1.3);
+          float rib = smoothstep(0.02, 0.16, abs(mod(p.z + p.y * 0.37, 2.6) - 1.3)); vec3 li = vec3(1.10, 1.02, 0.80) * max(dot(n, L), 0.0) * sun * (0.55 + 0.45 * rib) * sunlit(p + n * 0.04, L, 3.0) + vec3(0.44, 0.54, 0.50) * (0.7 + 0.3 * n.y) * ao * (0.6 + 0.4 * sun); if (m > 3.5 && m < 7.6 && !(m > 4.6 && m < 5.6)) li += vec3(0.55, 0.70, 0.22) * max(-dot(n, L), 0.0) * 0.6 * sun;
+          return mix(c * li, sky(vec3(rd.x, 0.05, rd.z)), 1.0 - exp(-t * 0.018)); }`,
+      depth: `if (uSt > 0.5 && uSt < 1.5) gl_FragDepth = 1.0;` }, high)
+    this.mote(220, 10, '#fffbe0', { size: 0.035, gain: 0.35, wander: 0.4, drift: [0.03, 0.05, 0] })
+    this.ten(Array.from({ length: 10 }, (_, i) => [i % 2 ? 2.2 : -2.2, 2.3 + (i % 3) * 0.3, -13.6 - i * 0.9] as V3), '#ff9b52', 1.1)
+    this.add('atom', new Swarm('atom', { tint: ['#fff0b8', '#8ff0cf'], gain: [0.9, 0.8], pulse: [0, 1], pulseWidth: 26, pace: 0.4 }, 1.05, 0.95, 0.8), [0, 0, 0])
+    this.add('mend', new Swarm('mend', { tint: ['#fff2e0'], gain: 0, pose: 1 }, 1, 1, 0.3), [-3.2, 0.7, -4.8])
+  }
+  eye(q: { pos: V3; look: V3 }, f: Frame) { const s = STAGE.find(([to]) => f.u < to) ?? STAGE[4], c = travel(s[1], f.u); q.pos = c.pos; q.look = c.look; if (!f.still) { q.pos[0] += f.x * 0.25; q.pos[1] += f.y * 0.12 } }
+  live(f: Frame) {
+    const x = f.u, P = f.p, st = STAGE.findIndex(([to]) => x < to); this.U.uSt.value = st < 0 ? 4 : st; this.U.uDrip.value = smooth(9.3, 9.95, x) ** 2
+    const a = this.swarms.atom; a.gather = st === 1 ? 1 : 0; a.show({ pose: [0, P.cloud], pulse: [0, 1 - P.cloud], gain: [0.9, 0.8 + 0.1 * P.cloud] }); if (!f.still) a.object.rotation.y = f.t * 0.12
+    const m = this.swarms.mend; m.gather = st === 2 ? 1 : 0; m.show({ gain: Math.round(P.job) === 1 ? 0.8 * (1 - 0.6 * smooth(0.8, 1, P.act)) : 0, pose: 1 - smooth(0, 0.6, P.act) })
+    if (this.motes) this.motes.visible = st !== 1 && st !== 2
+    const w = [2.85, 3.85, 4.85, 5.85].map(c => bell(c, 0.11, x)), i = w.indexOf(Math.max(...w)); this.wash.color = x > 9 ? '#bfe0c0' : ['#2f7a34', '#e8685a', '#f0a59a', '#bfe6e2'][i]; this.wash.amount = x > 9 ? smooth(9.8, 10, x) * 0.9 : Math.min(1, w[i] * 1.6); void clamp; void near
+  }
+  /** Words open outward from their middle, and you go through them. */
+  words({ go }: Phase) { const a = clamp(-go), b = clamp(go), e = a * a; return { opacity: b ? clamp(1 - b * 1.5) : clamp(1.3 - a * 1.2), transform: `scale(${(1 - a * 0.45 + b * b * 1.1).toFixed(3)})`, clip: `inset(${(e * 50 - 30 * (1 - e)).toFixed(1)}% ${(e * 50 - 30 * (1 - e)).toFixed(1)}% round ${(e * 40).toFixed(0)}%)`, blur: b * 7 } }
+}

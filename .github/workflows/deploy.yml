@@ -45,7 +45,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: site, path: dist }
       - run: npx playwright install --with-deps ${{ matrix.install }}
-      - run: npx playwright test --project=${{ matrix.project }}
+      - run: ${{ matrix.project == 'firefox' && 'xvfb-run -a' || '' }} npx playwright test --project=${{ matrix.project }} # Firefox only draws 3D here with a screen, even a pretend one
       - if: failure()
         uses: actions/upload-artifact@v7
         with: { name: "failures-${{ matrix.project }}", path: test-results }
@@ -54,7 +54,7 @@ jobs:
   mac:
     needs: build
     continue-on-error: true
-    strategy: { fail-fast: false, matrix: { project: [webkit, iphone] } }
+    strategy: { fail-fast: false, matrix: { project: [webkit, iphone, firefox] } }
     name: "${{ matrix.project }} on a Mac"
     runs-on: macos-latest
     timeout-minutes: 40
@@ -65,7 +65,7 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@v8
         with: { name: site, path: dist }
-      - run: npx playwright install --with-deps webkit
+      - run: npx playwright install --with-deps webkit firefox
       - run: npx playwright test --project=${{ matrix.project }}
 
   deploy:

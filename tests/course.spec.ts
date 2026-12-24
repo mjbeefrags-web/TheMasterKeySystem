@@ -54,6 +54,7 @@ for (const part of PARTS) test(`part ${part} opens, draws and fits`, async ({ pa
   })
   if (part === 1) row(`\n### ${info.project.name}\n\nDrawn by: ${run.gl}\n\n| Part | Ready (ms) | Frames per second at three places |\n| --- | --- | --- |`)
   row(`| ${part} | ${load} | ${run.fps.join(', ')} |`)
+  expect(run.gl, 'the pictures are really drawn').not.toBe('none')
   expect(run.wide).toBeLessThanOrEqual(1)
   expect(bad).toEqual([])
 })

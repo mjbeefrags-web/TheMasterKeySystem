@@ -38,6 +38,7 @@ export class Engine {
   private watchers = new Set<(u: number) => void>()
 
   constructor(private canvas: HTMLCanvasElement) {
+    if (!document.createElement('canvas').getContext('webgl2')) return
     try { this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }) } catch { return }
     this.ok = true
     const g = this.renderer.getContext(), info = g.getExtension('WEBGL_debug_renderer_info'), chip = String(g.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : g.RENDERER))

@@ -4,6 +4,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import type { V3 } from '../engine/types'
+import { Reader } from '../read/Reader'
+import { sound } from './Sound'
 import { POST_FRAG, POST_VERT } from './glsl'
 import { clamp, col, near, smooth, u as uni, type Look } from './Swarm'
 import { travel, type World } from './World'
@@ -14,7 +16,7 @@ const LOAD = Object.fromEntries(Object.entries(FILES).map(([k, f]) => [k.split('
 /** One slow breath: four seconds in, six out. */
 const breathing = (t: number) => { const p = (t / 10) % 1; return p < 0.4 ? smooth(0, 0.4, p) : 1 - smooth(0.4, 1, p) }
 
-interface Beat { el: HTMLElement; words: HTMLElement; at: number; top: number; hold: number; lift: number; wait: boolean; read: number }
+interface Beat { el: HTMLElement; words: HTMLElement; at: number; top: number; hold: number; lift: number; wait: boolean; read: number; reader?: Reader; held?: (q: number) => void; secs?: number }
 
 /** Scroll is distance. One number moves the camera, the words and the world. */
 export class Engine {
@@ -35,6 +37,8 @@ export class Engine {
   /** the journey moving by itself; it waits wherever there is something to do */
   drift: 'off' | 'on' | 'wait' = 'off'; onDrift?: (d: 'off' | 'on' | 'wait') => void; private carry = 0; private waited: Beat | null = null
   sitting = false; breath = 0; private hush = 0
+  /** share of the usual reading pace when the journey carries you */
+  pace = 1; private glow = 0; private lit = 0; private focus = 0; private reading = false; private lastLit = 0
   private watchers = new Set<(u: number) => void>()
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -55,13 +59,13 @@ export class Engine {
     this.ratio = Math.min(devicePixelRatio || 1, drawnByCpu ? 0.5 : this.high ? 1.75 : this.climb ? 0.55 : 1.4); this.resize()
     addEventListener('resize', this.resize); for (const e of ['scroll', 'pointermove', 'pointerdown', 'keydown', 'input', 'click']) addEventListener(e, this.stir, { passive: true }); addEventListener('pointermove', e => { this.ptr.x = e.clientX / innerWidth * 2 - 1; this.ptr.y = 1 - e.clientY / innerHeight * 2 }, { passive: true })
     const stop = () => { if (this.drift === 'on') this.setDrift('off') }
-    addEventListener('wheel', stop, { passive: true }); addEventListener('touchmove', stop, { passive: true }); addEventListener('keydown', e => { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End', 'Tab'].includes(e.key)) stop() })
+    addEventListener('wheel', stop, { passive: true }); addEventListener('touchmove', stop, { passive: true }); addEventListener('keydown', this.keys); addEventListener('keydown', e => { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End', 'Tab'].includes(e.key)) stop() })
     document.addEventListener('visibilitychange', this.wake); this.wake()
   }
   async load(name: Place) {
     if (!this.ok) return
     const mine = ++this.ticket
-    if (name === this.name && this.world) { this.onWorld?.(true); return }
+    if (name === this.name && this.world) { this.blink(); this.onWorld?.(true); return }
     this.veil = 1; this.ready = false; this.onWorld?.(false)
     const { default: Make } = await LOAD[name](); if (mine !== this.ticket) return
     this.world?.dispose(); this.name = name
@@ -83,7 +87,7 @@ export class Engine {
     const B = this.beats, y = this.carry; let i = B.findIndex(b => y < b.top + b.hold); if (i < 0) i = B.length - 1; const b = B[i], q = (y - b.top) / b.hold
     if (b.wait && q > 0.42 && this.waited !== b) { this.waited = b; this.setDrift('wait'); return }
     if (i === B.length - 1 && q > 0.5) { this.setDrift('off'); return }
-    const prev = B[i - 1], v = q >= 0 ? b.hold / b.read : (b.top - (prev ? prev.top + prev.hold : 0)) / (/title|open/.test(b.el.className) ? 5 : 3.4)
+    const prev = B[i - 1], v = q >= 0 ? b.hold / b.read * this.pace : (b.top - (prev ? prev.top + prev.hold : 0)) / (/title|open/.test(b.el.className) ? 5 : 3.4)
     this.carry += v * dt; scrollTo({ top: this.carry, behavior: 'instant' })
   }
   setCovered(v: boolean) { this.covered = v; this.wake() }
@@ -95,13 +99,25 @@ export class Engine {
   goTo(u: number) { this.measure(); const B = this.beats, mid = (b: Beat) => b.top + b.hold * 0.5; let i = B.findIndex(b => b.at >= u); if (i < 0) i = B.length - 1; const b = B[i], a = B[Math.max(0, i - 1)]; const t = b.at === a.at ? 1 : clamp((u - a.at) / (b.at - a.at)); this.blink(); scrollTo({ top: mid(a) + (mid(b) - mid(a)) * t, behavior: 'instant' }) }
 
   // ---- words
-  beat(el: HTMLElement, at: number, lift = 0) { const b: Beat = { el, words: el.querySelector('.words') as HTMLElement, at, top: 0, hold: 1, lift, wait: /try|ask-/.test(el.className), read: 5 }; this.beats.push(b); this.dirty = true; return () => { this.beats = this.beats.filter(x => x !== b); this.dirty = true } }
+  beat(el: HTMLElement, at: number, lift = 0, held?: (q: number) => void, secs?: number) { const b: Beat = { el, words: el.querySelector('.words') as HTMLElement, at, top: 0, hold: 1, lift, wait: /try|ask-/.test(el.className), read: 5, held, secs }; if (el.querySelector('.along')) b.reader = new Reader(el); this.beats.push(b); this.dirty = true; return () => { this.beats = this.beats.filter(x => x !== b); this.dirty = true } }
+  private edge(b: Beat) { return Math.min(0.24, 200 / b.hold) }
+  /** the stretch of a beat in which its words are read */
+  private span(b: Beat) { const e = this.edge(b); return [e * 0.55, 1 - e * 1.15] }
+  /** One key, one phrase; the space bar, one sentence. Between passages the page moves as it always does, but never past words you have not seen. */
+  private keys = (e: KeyboardEvent) => {
+    const dir = e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ' && !e.shiftKey ? 1 : e.key === 'ArrowUp' || e.key === 'PageUp' || e.key === ' ' ? -1 : 0
+    if (!dir || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || this.covered || this.still || (e.target as HTMLElement).closest?.('input, textarea, select, button, a, summary, dialog') && !(e.key !== ' ' && (e.target as HTMLElement).closest('a, button, summary'))) return
+    const y = scrollY, big = !e.key.startsWith('Arrow'), b = this.beats.find(b => b.reader?.total && y >= b.top && y <= b.top + b.hold)
+    if (b) { const [p, q] = this.span(b), to = b.reader!.step(((y - b.top) / b.hold - p) / (q - p), dir, big); if (to !== null) { e.preventDefault(); scrollTo({ top: b.top + (p + to * (q - p)) * b.hold, behavior: 'instant' }); return } }
+    const jump = dir * innerHeight * (big ? 0.7 : 0.12), next = dir > 0 ? this.beats.find(b => b.reader?.total && b.top + b.hold * this.span(b)[0] > y + 2) : undefined, start = next ? next.top + next.hold * this.span(next)[0] + 4 : Infinity
+    e.preventDefault(); scrollTo({ top: Math.min(y + jump, start), behavior: 'instant' })
+  }
   private dirty = true; private rise = 0; private riseTo = 0; private snap = false
   /** close the eyes for a moment, and open them somewhere else */
   blink() { this.veil = 1; this.snap = true }
-  measure() { this.dirty = false; for (const b of this.beats) { b.words.style.top = `${Math.min(0, innerHeight - b.words.offsetHeight)}px`; b.top = b.el.offsetTop; b.hold = Math.max(1, b.el.offsetHeight - innerHeight); b.read = 2.4 + (b.words.textContent ?? '').split(' ').length / 3.1 } this.beats.sort((a, b) => a.top - b.top) }
+  measure() { this.dirty = false; for (const b of this.beats) if (b.reader) { b.reader.measure(); b.el.style.setProperty('--hold', `${Math.round(b.reader.total + 330)}px`) } for (const b of this.beats) { b.words.style.top = `${Math.min(0, innerHeight - b.words.offsetHeight)}px`; b.top = b.el.offsetTop; b.hold = Math.max(1, b.el.offsetHeight - innerHeight); b.read = b.secs ?? 2.4 + (b.words.textContent ?? '').split(' ').length / 3.1 } this.beats.sort((a, b) => a.top - b.top) }
   /** scroll position at which a beat is fully here */
-  spot(el: HTMLElement) { this.measure(); const b = this.beats.find(x => x.el === el); return b ? b.top + b.hold * 0.5 : 0 }
+  spot(el: HTMLElement) { this.measure(); const b = this.beats.find(x => x.el === el); return b ? b.top + b.hold * (b.reader ? this.span(b)[0] + 0.004 : 0.5) : 0 }
   private where(y: number) {
     if (this.fixed !== null) return this.fixed
     const B = this.beats; if (!B.length) return 0
@@ -111,20 +127,25 @@ export class Engine {
     return B[B.length - 1].at
   }
   private placeWords() {
-    const w = this.world, y = scrollY, tall = innerWidth < 860
+    const w = this.world, y = scrollY, tall = innerWidth < 860; this.reading = false
     this.beats.forEach((b, i) => {
       const q = (this.s - b.top) / b.hold, far = q < -0.6 || q > 1.6
       if (far) { if (b.words.style.opacity !== '0') { b.words.style.opacity = '0'; b.words.classList.remove('here') } return }
-      const last = i === this.beats.length - 1, first = i === 0, edge = Math.min(0.24, 200 / b.hold)
+      const last = i === this.beats.length - 1, first = i === 0, edge = this.edge(b)
       const go = !first && q < edge ? -clamp((edge - q) / edge) : !last && q > 1 - edge ? clamp((q - 1 + edge) / edge) : 0
       const pin = y < b.top ? b.top - y : y > b.top + b.hold && !last ? b.top + b.hold - y : 0 // undo the page's own movement
       const st = w && this.ok ? w.words({ go, held: clamp(q), i, t: this.t, tall, still: this.still, breath: this.breath, x: this.ptr.sx, y: this.ptr.sy }) : { transform: '', opacity: 1 }
       const o = (this.still ? 1 - Math.abs(go) : st.opacity) * (1 - this.hush)
       b.words.style.opacity = o.toFixed(3); b.words.style.transform = `translate3d(0,${(-pin).toFixed(1)}px,0) ${this.still ? '' : st.transform}`; b.words.style.filter = !this.still && st.blur && st.blur > 0.2 ? `blur(${st.blur.toFixed(1)}px)` : ''
       b.words.style.clipPath = this.still || !('clip' in st) ? '' : (st.clip ?? '')
-      b.words.classList.toggle('here', Math.abs(go) < 0.6); if (Math.abs(go) < 0.6) this.riseTo = b.lift * (tall && b.lift ? 1.5 : 1)
+      b.words.classList.toggle('here', Math.abs(go) < 0.6); b.held?.(q)
+      if (b.reader) { const [p, z] = this.span(b), lit = b.reader.show((q - p) / (z - p), this.name); if (Math.abs(go) < 0.6 && q > p && q < z) this.reading = true; if (lit) this.phrase(lit.stop) }
+      if (Math.abs(go) < 0.6) this.riseTo = b.lift * (tall && b.lift ? 1.5 : 1)
     })
   }
+
+  /** A phrase has come alight: the place answers, softly and never faster than a slow pulse. */
+  private phrase(stop: boolean) { const n = performance.now(); if (n - this.lastLit < 900) return; this.lastLit = n; this.lit = stop ? 1 : 0.6; sound.phrase(stop) }
 
   private resize = () => {
     if (!this.ok) return
@@ -176,7 +197,8 @@ export class Engine {
     C.updateMatrixWorld()
     this.veil = near(this.veil, this.ready ? 0 : 1, this.ready ? 1.1 : 6, dt)
     const U = this.final.uniforms; U.uTime.value = this.t; U.uWash.value = Math.max(w.wash.amount, this.veil < 0.004 ? 0 : this.veil); (U.uWashCol.value as THREE.Vector3).copy(col(w.wash.color)); U.uGrain.value = w.post.grain; U.uVig.value = w.post.vig; U.uBend.value = this.still ? 0 : w.post.bend; U.uBreath.value = (this.breath - 0.5) * (0.07 + 0.14 * this.hush)
-    this.bloom.strength = w.bloom.strength; this.bloom.radius = w.bloom.radius; this.bloom.threshold = w.bloom.threshold
+    this.lit = near(this.lit, 0, 1.3, dt); this.glow = near(this.glow, this.still ? 0 : this.lit, 3, dt); this.focus = near(this.focus, this.reading && !this.still ? 1 : 0, 1.4, dt); U.uVig.value += this.focus * 0.16
+    this.bloom.strength = w.bloom.strength * (1 + this.glow * 0.22); this.bloom.radius = w.bloom.radius; this.bloom.threshold = w.bloom.threshold
     this.composer.render(dt); this.placeLabels(w, h)
   }
   private placeLabels(w: World, h: number) {

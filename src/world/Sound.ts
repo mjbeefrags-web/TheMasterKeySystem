@@ -34,6 +34,9 @@ class Sound {
     this.now = { stop: s => { g.gain.setTargetAtTime(0, c.currentTime, s / 3); setTimeout(() => { stops.forEach(o => { try { o.stop() } catch { /* already stopped */ } }); g.disconnect() }, s * 2000) } }
   }
   bell(f: number, v = 0.05) { const c = this.c; if (!c || !this.on) return; const a = c.createGain(), n = c.currentTime; a.gain.setValueAtTime(0, n); a.gain.linearRampToValueAtTime(v, n + 0.02); a.gain.exponentialRampToValueAtTime(0.0001, n + 5); a.connect(this.out!); a.connect(this.room!); for (const [m, k] of [[1, 1], [2.01, .35], [3.02, .12]]) { const o = c.createOscillator(), b = c.createGain(); o.frequency.value = f * m; b.gain.value = k; o.connect(b).connect(a); o.start(); o.stop(n + 5.2) } }
+  /** one quiet note as each phrase arrives, walking up and down this place's own scale and coming home at a full stop */
+  phrase(stop: boolean) { if (!this.on) return; const t = TONES[this.place] ?? TONES.night, S = t.bells; this.walk = stop ? 0 : Math.max(0, Math.min(S.length - 1, this.walk + (Math.random() < 0.6 ? 1 : -1))); this.bell(t.root * 2 * 2 ** (S[this.walk] / 12), stop ? 0.03 : 0.016) }
+  private walk = 0
   /** the end of a sitting */
   chime() { [1, 1.5, 2].forEach((k, i) => setTimeout(() => this.bell(264 * k, 0.09), i * 900)) }
 }

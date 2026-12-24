@@ -74,6 +74,9 @@ function Settings() {
       <label className={!still ? 'on' : ''}><input type="radio" name="motion" checked={!still} onChange={() => save({ still: false })} /><span>Moving pictures</span></label>
       <label className={still ? 'on' : ''}><input type="radio" name="motion" checked={still} onChange={() => save({ still: true })} /><span>Still pictures</span></label></div></fieldset>
     <p className="small">Still pictures change without travelling. Every activity works either way.{s.still === null && ' At the moment this follows your device’s setting.'}</p>
+    <fieldset className="choice"><legend>Words</legend><div>{([['along', 'Read along'], ['page', 'Whole pages']] as const).map(([v, t]) => <label key={v} className={s.words === v ? 'on' : ''}><input type="radio" name="words" checked={s.words === v} onChange={() => save({ words: v })} /><span>{t}</span></label>)}</div></fieldset>
+    <p className="small">Read along lights each phrase as you scroll. Whole pages shows the same words all at once, and is what you get with still pictures.</p>
+    <fieldset className="choice"><legend>Pace when you are carried</legend><div>{([[0.75, 'Slow'], [1, 'Steady'], [1.35, 'Quick']] as const).map(([v, t]) => <label key={v} className={s.pace === v ? 'on' : ''}><input type="radio" name="pace" checked={s.pace === v} onChange={() => save({ pace: v })} /><span>{t}</span></label>)}</div></fieldset>
     <fieldset className="choice"><legend>Text size</legend><div>{([[1, 'Standard'], [1.15, 'Larger'], [1.35, 'Largest']] as const).map(([v, t]) => <label key={v} className={s.text === v ? 'on' : ''}><input type="radio" name="text" checked={s.text === v} onChange={() => save({ text: v })} /><span>{t}</span></label>)}</div></fieldset>
   </>
 }

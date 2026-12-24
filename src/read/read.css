@@ -1,0 +1,23 @@
+/* Words read along with the scroll: the line you are on stays at one height, and the rest wait or fade around it. */
+.along { position: relative; container-type: inline-size; width: 100%; text-align: left; overflow: clip; overflow-clip-margin: 1.5rem; --size: 5.9cqi; --big: 2.6rem; }
+.along::before { content: ''; position: absolute; z-index: -1; left: -4rem; width: min(100%, 34rem); top: var(--eye, 5rem); height: 5.2rem; translate: 0 -50%; border-radius: 50%; pointer-events: none; opacity: var(--glow, 0); transition: opacity .8s; background: radial-gradient(closest-side, color-mix(in srgb, var(--light) 17%, transparent), transparent); }
+h2 + .along, h3 + .along { margin-top: .8rem; }
+.roll { position: relative; will-change: transform; font-size: clamp(1.28rem, var(--size), var(--big)); line-height: 1.3; }
+.haanel .roll, .haanel.along .roll { font-size: clamp(1.42rem, calc(var(--size) * 1.12), calc(var(--big) * 1.12)); line-height: 1.26; }
+.roll p { max-width: none; text-wrap: balance; } .roll p + p { margin-top: .85em; }
+.phrase { display: block; padding: .17em 0; opacity: 0; transform-origin: 0 60%; }
+.w { display: inline-block; opacity: .5; transform-origin: 50% 80%; }
+.along .num { position: relative; vertical-align: .28em; font-size: .5em; }
+.known .along { --big: 1.55rem; --size: 5.4cqi; } .idea .roll { --big: 2rem; }
+.plain { display: grid; gap: 1em; } blockquote .plain { gap: .9em; }
+/* a page of read-along needs width more than a page of paragraphs does */
+@media (min-width: 860px) {
+  html[data-place] .quote:has(.along) .ink, html[data-place] .guide:has(.along) .ink { width: min(39rem, 100%); }
+  html[data-place=mirrors] :is(.quote, .guide):has(.along) .ink { width: min(31rem, 100%); } html[data-place=sea] :is(.quote, .guide):has(.along) .ink { width: min(33rem, 100%); } html[data-place=body] :is(.quote, .guide):has(.along) .ink { width: min(31rem, 100%); }
+}
+html[data-place=mirrors] .quote .along { text-align: center; } html[data-place=mirrors] .quote .phrase { transform-origin: 50% 60%; }
+@media (max-width: 859px) { .along { --size: 6.7cqi; } .along::before { left: -.5rem; } }
+@media print { .along { height: auto !important; overflow: visible; } .roll { transform: none !important; } .phrase, .w { opacity: 1 !important; transform: none !important; } }
+[data-place=garden] :is(.quote, .guide, .after, .wide):has(.along) .ink::before { border-radius: 34% 30% 32% 36% / 13% 17% 15% 19%; }
+[data-place=vault] :is(.quote, .guide, .after, .wide):has(.along) .ink::before { left: -8rem; right: -8rem; }
+@media (max-width: 859px) { html[data-place=vault] .ink::before { left: -1.25rem !important; right: -1.25rem !important; } html[data-place=garden] :has(.along) > .words .ink::before { border-radius: 2rem !important; } }

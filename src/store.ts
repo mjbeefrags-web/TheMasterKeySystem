@@ -10,9 +10,12 @@ export interface Saved {
   still: boolean | null
   text: number
   begun: boolean
+  /** read along with the scroll, or whole pages */
+  words: 'along' | 'page'
+  pace: number
 }
 const KEY = 'master-key'
-const blank: Saved = { last: null, done: [], answers: {}, notes: {}, marks: [], practice: [], still: null, text: 1, begun: false }
+const blank: Saved = { last: null, done: [], answers: {}, notes: {}, marks: [], practice: [], still: null, text: 1, begun: false, words: 'along', pace: 1 }
 function read(): Saved { try { return { ...blank, ...JSON.parse(localStorage.getItem(KEY) || '{}') } } catch { return blank } }
 let state = read()
 const subs = new Set<() => void>()

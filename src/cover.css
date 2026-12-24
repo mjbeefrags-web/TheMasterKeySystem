@@ -1,0 +1,29 @@
+/* The cover: one door in the dark, its name above it, and a keyhole onto everything behind it. */
+.front .ink { padding-top: 1.5svh; width: 100%; min-height: calc(100svh - 8.5rem); align-content: space-between; justify-items: center; text-align: center; }
+.front .ink::before, .keyhole .ink::before, .ajar .ink::before { content: none; }
+.front h1 { font-size: clamp(2.7rem, 8.4vw, 8rem); font-weight: 270; letter-spacing: -.045em; line-height: .95; text-shadow: 0 0 60px var(--deep); }
+.front .foot { display: grid; gap: 1.1rem; justify-items: center; text-shadow: 0 0 5px var(--deep), 0 0 20px var(--deep); } .front .btn { text-shadow: none; } .front .row { justify-content: center; }
+.front .line { max-width: 38rem; }
+.how .ink { width: min(41rem, 100%); margin: auto; }
+.keyhole .ink { position: static; width: min(74rem, 100%); margin: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 1.5rem clamp(1.5rem, 6vw, 6rem); align-items: center; }
+.hole { --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 150' preserveAspectRatio='none'%3E%3Cpath d='M50 3a41 41 0 0 1 23 75l14 66a4 4 0 0 1-4 4H17a4 4 0 0 1-4-4l14-66A41 41 0 0 1 50 3z'/%3E%3C/svg%3E"); position: relative; grid-column: 2; grid-row: 1; justify-self: center; height: min(74svh, 48rem, 100svh - 14rem); aspect-ratio: 2 / 3; transform: scale(var(--open, 1)); transform-origin: 50% 32%; }
+.hole i { position: absolute; inset: -6%; filter: blur(26px); opacity: .55; } .hole i::before { content: ''; position: absolute; inset: 0; background: var(--light); -webkit-mask: var(--shape) center / 100% 100%; mask: var(--shape) center / 100% 100%; }
+.through { position: absolute; inset: 0; background: #ffeec9; overflow: hidden; -webkit-mask: var(--shape) center / 100% 100%; mask: var(--shape) center / 100% 100%; }
+.through img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; will-change: transform, opacity; }
+.enter { position: absolute; inset: 0 12%; }
+.seen { grid-column: 1; grid-row: 1; display: grid; gap: 1rem; justify-items: start; text-shadow: 0 0 5px var(--deep), 0 0 24px var(--deep); animation: come .7s cubic-bezier(.2, .7, .2, 1) both; } .seen .btn { text-shadow: none; margin-top: .4rem; }
+.seen h2 { font-size: clamp(2.2rem, 4.6vw, 4.2rem); font-weight: 300; line-height: 1.02; letter-spacing: -.035em; } .seen .line { min-height: 4.5em; }
+@keyframes come { from { opacity: 0; transform: translateY(.8rem); } }
+.all { grid-column: 1 / -1; } .all ol { list-style: none; padding: 0; display: flex; justify-content: space-between; }
+.all button { background: none; border: 0; min-width: 2.2rem; min-height: 2.6rem; padding: 0; color: var(--soft); font-variant-numeric: tabular-nums; font-size: .95rem; position: relative; } .all button::after { content: ''; position: absolute; left: 50%; bottom: .1rem; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: transparent; } .all .done::after { background: var(--soft); }
+.all button:hover { color: var(--ink); } .all [aria-current] { color: var(--light); font-weight: 700; font-size: 1.25rem; } .all [aria-current]::after { background: var(--light); box-shadow: 0 0 10px var(--light); }
+.ajar .ink { width: 100%; justify-items: center; text-align: center; margin: 0 auto auto; min-height: calc(100svh - 9rem); align-content: space-between; } .ajar h2 { font-size: clamp(2.2rem, 5vw, 4.4rem); font-weight: 300; letter-spacing: -.035em; text-shadow: 0 0 14px var(--deep), 0 0 40px var(--deep); } .ajar .row { justify-content: center; } .ajar .btn.quiet { background: color-mix(in srgb, var(--deep) 70%, transparent); }
+.gallery { padding: 2rem var(--edge); display: grid; gap: 1.5rem; } .gallery ol { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1.6rem 1.2rem; } .gallery a { display: grid; gap: .15rem; text-decoration: none; } .gallery img { width: 100%; height: auto; border-radius: 50% 50% 4px 4px / 34% 34% 3px 3px; margin-bottom: .5rem; }
+.flat .front .ink { min-height: 0; gap: 2rem; } .flat .ajar .ink { min-height: 0; gap: 1rem; }
+@media (max-width: 859px) {
+  .front .ink { min-height: calc(100svh - 7.5rem); } .front h1 { font-size: clamp(3rem, 15.5vw, 5.4rem); padding-top: 1.5rem; } .front .foot { gap: .9rem; } .front .line { font-size: 1.05rem; }
+  .keyhole .ink { grid-template-columns: minmax(0, 1fr); gap: .8rem; } .hole { grid-column: 1; height: clamp(8rem, 100svh - 27.5rem, 44svh); } .seen { grid-row: 2; gap: .4rem; justify-items: center; text-align: center; } .seen .line { font-size: 1.02rem; min-height: 4.6em; } .seen h2 { font-size: 1.9rem; min-height: 2.05em; display: grid; align-items: center; } .seen .btn { margin-top: 0; }
+  .all ol { display: grid; grid-template-columns: repeat(12, 1fr); } .all button { min-width: 0; width: 100%; min-height: 1.9rem; }
+}
+.keyhole .words::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(color-mix(in srgb, var(--deep) 66%, transparent), color-mix(in srgb, var(--deep) 82%, transparent)); }
+.front .line { text-wrap: balance; }

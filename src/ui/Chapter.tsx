@@ -4,13 +4,14 @@ import type { Label } from '../engine/types'
 import { save, toggle, useSaved } from '../store'
 import { getEngine, type Place } from '../world/Engine'
 import type { Look } from '../world/Swarm'
+import { Along } from '../read/Along'
 import { Beat } from './Beat'
 import { sound } from '../world/Sound'
 import { useAnchor, useCentred } from './hooks'
 import { openPanel } from './panels-state'
 import { Practice } from './Practice'
 import { Questions, type Check } from './Questions'
-import { Deeper, Haanel, KnownNow, Passage, ToBook } from './voice'
+import { Deeper, haanel, KnownNow, Passage, ToBook } from './voice'
 
 /** What a lab changes: the figure in front of you, and the world around you. */
 export type Patch = Look & { labels?: Label[]; world?: Record<string, number> }
@@ -47,8 +48,8 @@ function Letter({ c }: { c: ChapterData }) {
   return <section className="letter" id="letter" aria-labelledby="letter-h">
     {P.map((t, i) => <Beat key={i} at={1 + i / n * end} gap={i ? 30 : 70} kind={`quote q-${i % 4} ${i ? '' : 'first'}`}>
       {i === 0 && <h2 id="letter-h">Haanel introduces Part {WORDS[c.part]}</h2>}
-      <div className="haanel">{t.split('\n').map((x, k) => <p key={k}><Haanel part={c.part} text={x} /></p>)}</div></Beat>)}
-    <Beat at={1 + end} kind="guide q-1">{c.letterAfter}</Beat>
+      <Along className="haanel">{t.split('\n').map((x, k) => <p key={k}>{haanel(c.part, x)}</p>)}</Along></Beat>)}
+    <Beat at={1 + end} kind="guide q-1"><Along>{c.letterAfter}</Along></Beat>
   </section>
 }
 function Section({ c, s, base }: { c: ChapterData; s: SectionData; base: number }) {
@@ -64,20 +65,20 @@ function Section({ c, s, base }: { c: ChapterData; s: SectionData; base: number 
   const walls = s.quote.reduce<number[][]>((a, q) => { const n = (k: number) => BOOK[c.part].lesson[k - 1].text.split(' ').length, last = a[a.length - 1]; if (last && last.reduce((t, k) => t + n(k), 0) + n(q) <= 105) last.push(q); else a.push([q]); return a }, [])
   if (c.place === 'body') inner = <>
     <Beat at={base} hold={26} gap={110} kind="title">{title}</Beat>
-    {walls.map((q, i) => <Beat key={q[0]} at={base + 0.16 + i * 0.12} hold={90} kind={i < walls.length - 1 ? `quote q-${i}` : 'walls'}><Passage part={c.part} paras={q} />{i === walls.length - 1 && <div className="guide">{s.body}</div>}</Beat>)}
+    {walls.map((q, i) => <Beat key={q[0]} at={base + 0.16 + i * 0.12} hold={90} kind={i < walls.length - 1 ? `quote q-${i}` : 'walls'}><Passage part={c.part} paras={q} />{i === walls.length - 1 && <div className="guide"><Along>{s.body}</Along></div>}</Beat>)}
     {lab(base + 0.5)}{after(base + 0.62)}</>
   else {
     const n = s.quote.length + 1, at = (i: number) => base + i / (n + 1) * 0.43, Q = s.quote.length
     if (s.first) inner = <>
       <Beat at={base} hold={26} gap={110} kind="title">{title}</Beat>
-      <Beat at={base + 0.22} hold={80} kind={`guide q-${base % 4}`}>{s.body}</Beat>
+      <Beat at={base + 0.22} hold={80} kind={`guide q-${base % 4}`}><Along>{s.body}</Along></Beat>
       {lab(base + 0.45)}
       {s.quote.map((q, i) => <Beat key={q} at={base + 0.45 + (i + 1) / (Q + 1) * 0.23} kind={`quote q-${(i + base + 1) % 4}`}><Passage part={c.part} paras={[q]} /></Beat>)}
       {after(base + 0.68)}</>
     else     inner = <>
       <Beat at={base} hold={26} gap={110} kind="title">{title}</Beat>
       {s.quote.map((q, i) => <Beat key={q} at={at(i + 1)} kind={`quote q-${(i + base) % 4}`}><Passage part={c.part} paras={[q]} /></Beat>)}
-      <Beat at={at(n)} hold={80} kind={`guide q-${(n + base) % 4}`}>{s.body}</Beat>
+      <Beat at={at(n)} hold={80} kind={`guide q-${(n + base) % 4}`}><Along>{s.body}</Along></Beat>
       {lab(base + 0.45)}{after(base + 0.68)}</>
   }
   return <section ref={ref} className="lesson" id={s.id} aria-labelledby={`${s.id}-h`}>{inner}{on && labels?.map(l => <Anchored key={l.id} label={l} of={s.swarm} />)}</section>
@@ -86,7 +87,7 @@ function Close({ c }: { c: ChapterData }) {
   const s = useSaved(), key = `Part ${c.part} reflection`, done = s.done.includes(c.part)
   return <section className="close" id="close" aria-labelledby="close-h">
     <Beat at={8} hold={80} gap={120} kind="wide"><h2 id="close-h">What to carry forward</h2>
-      <p className="idea">{c.close.idea}</p>
+      <Along className="idea"><p>{c.close.idea}</p></Along>
       <ul className="principles">{c.close.principles.map(p => <li key={p.text}>{p.text} <button className="link" onClick={() => openPanel({ kind: 'book', part: c.part, ref: `p${p.ref}` })}>Paragraph {p.ref}</button></li>)}</ul></Beat>
     <Beat at={8.4} hold={80} kind="wide"><Practice part={c.part} {...c.close.practice} /></Beat>
     <Beat at={8.75} hold={70} kind="ask-1"><h3>Reflection</h3>

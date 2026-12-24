@@ -16,7 +16,43 @@ test('the cover opens the course', async ({ page }) => {
   const bad = listen(page)
   await page.goto('./')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.getByRole('button', { name: /^Look at Part Five,/ }).evaluate((b: HTMLElement) => b.click())
+  await expect(page.getByRole('link', { name: 'Enter Part Five' })).toBeVisible()
+  await page.getByRole('link', { name: 'Enter Part Five' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('The Power of Thought')
   expect(bad).toEqual([])
+})
+
+/** Go to every passage in a part, a little way in, and see that a phrase of it is alight on the screen. */
+test('every passage lights up as it is read', async ({ page }) => {
+  test.setTimeout(180_000)
+  for (const part of [1, 3, 5, 16]) {
+    await page.goto(`./?measure#/${part}`); await drawn(page)
+    await page.waitForFunction(() => (window as any).engine?.ready, undefined, { timeout: 60_000 })
+    const dark = await page.evaluate(async () => {
+      const e = (window as any).engine, out: string[] = []; e.measure()
+      for (const b of e.beats.filter((b: any) => b.reader)) {
+        e.blink(); scrollTo({ top: b.top + b.hold * 0.45, behavior: 'instant' })
+        let ok = false
+        for (let i = 0; i < 40 && !ok; i++) { await new Promise(r => setTimeout(r, 100)); ok = [...b.el.querySelectorAll('.phrase')].some((l: any) => { const r = l.getBoundingClientRect(); return +l.style.opacity > 0.9 && +b.words.style.opacity > 0.9 && r.top > 0 && r.bottom < innerHeight && r.left >= -2 && r.right <= innerWidth + 2 }) }
+        if (!ok) out.push(b.el.textContent.slice(0, 60))
+      }
+      return out
+    })
+    expect(dark, `part ${part}`).toEqual([])
+  }
+})
+
+test('one key press moves one phrase, and still pictures show whole pages', async ({ page }) => {
+  await page.goto('./?measure#/1'); await drawn(page); await page.waitForFunction(() => (window as any).engine?.ready, undefined, { timeout: 60_000 })
+  const at = () => page.evaluate(() => (window as any).engine.beats.find((b: any) => b.reader).reader.at)
+  await page.evaluate(() => { const e = (window as any).engine; e.measure(); const b = e.beats.find((b: any) => b.reader); e.blink(); scrollTo({ top: e.spot(b.el), behavior: 'instant' }) })
+  await expect.poll(at, { timeout: 15_000 }).toBe(0)
+  for (const n of [1, 2, 3]) { await page.keyboard.press('ArrowDown'); await expect.poll(at, { timeout: 15_000 }).toBe(n) }
+  await page.keyboard.press('ArrowUp'); await expect.poll(at, { timeout: 15_000 }).toBe(2)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(page.locator('.along')).toHaveCount(0)
+  await expect(page.locator('.lesson .plain').first()).toBeAttached()
 })
 
 test('the book, search and glossary work from the keyboard', async ({ page, isMobile }) => {

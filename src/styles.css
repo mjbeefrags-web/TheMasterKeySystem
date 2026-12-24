@@ -43,12 +43,8 @@ html.bright .bar { color: #1b2a2b; text-shadow: none; } html.bright .bar > span 
 
 .notice { position: relative; z-index: 5; padding: 5rem var(--edge) 1rem; max-width: 46rem; }
 
-/* cover: the door stands between the title and the way in */
-.cover { min-height: 100svh; display: grid; grid-template-columns: minmax(0, 23rem) minmax(0, 21rem); justify-content: space-between; align-items: center; padding: 6rem clamp(1.25rem, 6vw, 7rem) 4rem; } .cover > div { display: grid; gap: 1.5rem; text-shadow: 0 0 5px var(--deep), 0 0 20px var(--deep); } .cover .btn { text-shadow: none; }
-.cover h1 { font-size: clamp(2.6rem, 5vw, 4.4rem); }
 .line { font-size: clamp(1.15rem, 1.7vw, 1.4rem); line-height: 1.5; max-width: 31rem; }
 .part-no { font-size: 1.15rem; color: var(--light); } .soft { color: var(--soft); }
-.voices { display: grid; gap: .5rem; }
 
 /* a beat is one thing said at one place; its height is how long you stay */
 .beat { position: relative; margin-top: calc(-100svh + var(--gap)); } .beat::after { content: ''; display: block; height: var(--hold); } .opening .beat { margin-top: 0; }
@@ -170,7 +166,6 @@ dl { display: grid; gap: 1.2rem; } dt { font-weight: 620; } dd { white-space: pr
 @media (max-width: 859px) {
   :root { --edge: 1.25rem; }
   .bar { padding: .3rem 1.25rem; gap: .5rem; font-size: .9rem; background: linear-gradient(color-mix(in srgb, var(--deep) 85%, transparent) 40%, transparent); } .bar > span, .bar nav button:not(.carry, [aria-pressed], :nth-last-child(6)) { display: none; } .bar > a { font-size: 0; min-width: 2.75rem; min-height: 2.75rem; display: flex; align-items: center; line-height: 0; } .bar > a::before { content: 'Cover'; font-size: .9rem; line-height: 1; } .bar nav { gap: 0; margin-right: -.4rem; } .bar nav button { padding: .7rem .4rem; }
-  .cover { grid-template-columns: 1fr; align-content: space-between; padding-bottom: 2rem; gap: 38svh; } .cover > div { gap: .9rem; } .cover .voices { font-size: .92rem; }
   .words { padding: 4.2rem 1.25rem 1.4rem; } .ink::before { inset: -3rem -1.25rem; background: linear-gradient(transparent, color-mix(in srgb, var(--deep) 80%, transparent) 3rem, color-mix(in srgb, var(--deep) 80%, transparent) calc(100% - 3rem), transparent); }
   .rail { display: none; } .anchor { font-size: .85rem; padding-left: 1.5rem; } .anchor { transition: opacity .4s; } .lesson:not(:has(.try .here)) .anchor { opacity: 0; }
 .anchor i { width: 1.2rem; }
@@ -179,7 +174,7 @@ dl { display: grid; gap: 1.2rem; } dt { font-weight: 620; } dd { white-space: pr
   html[data-place] .try .ink { margin-top: auto; margin-bottom: 0; } .lab, html[data-place=sea] .try .lab { padding: 1rem 1.1rem; gap: .7rem; }
   [data-place=sea] :is(.q-0, .q-2, .ask-1) .ink { margin-block: 4vh auto; } html[data-place=body] :is(.walls, .after) .ink { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; } html[data-place=body] .ink::before, html[data-place=body] :is(.walls, .after, .try) .ink::before { mask: none; inset: -3rem -1.25rem; background: linear-gradient(transparent, color-mix(in srgb, var(--deep) 80%, transparent) 3rem, color-mix(in srgb, var(--deep) 80%, transparent) calc(100% - 3rem), transparent); }
 }
-.flat .beat { margin: 0; } .flat .beat::after { content: none; } .flat .words { position: static; min-height: 0; opacity: 1; pointer-events: auto; padding-block: 1.5rem; } .flat .words .ink { width: min(44rem, 100%); margin: 0 auto !important; pointer-events: auto; } .flat .ink::before { content: none; } .flat [data-place] .open, .flat .next { --ink: inherit; } .flat .cover { min-height: 60svh; }
+.flat .beat { margin: 0; } .flat .beat::after { content: none; } .flat .words { position: static; min-height: 0; opacity: 1; pointer-events: auto; padding-block: 1.5rem; } .flat .words .ink { width: min(44rem, 100%); margin: 0 auto !important; pointer-events: auto; } .flat .ink::before { content: none; } .flat [data-place] .open, .flat .next { --ink: inherit; }
 @media (forced-colors: active) { .choice label.on, .btn[aria-pressed=true] { outline: 2px solid Highlight; } }
 @media print { canvas, .bar, .rail, .lab, .threshold { display: none; } .beat { margin: 0; } .words { position: static; opacity: 1 !important; transform: none !important; min-height: 0; } body { color: #000; } }
 @media (max-width: 859px) { html.bright .bar { background: linear-gradient(rgb(255 255 255 / .74) 45%, transparent); } html.bright :is(.drift, .open) .ink::before { background: radial-gradient(closest-side, rgb(255 255 255 / .84) 55%, transparent); inset: -4rem -2.4rem; } }

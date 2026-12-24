@@ -4,6 +4,7 @@ import { systemStill, useSaved } from './store'
 import { getEngine, openEngine } from './world/Engine'
 import { sound } from './world/Sound'
 import { Chapter, jump, type ChapterData } from './ui/Chapter'
+import { Flow } from './read/Along'
 import { Cover } from './ui/Cover'
 import { Panels } from './ui/Panels'
 import { openPanel } from './ui/panels-state'
@@ -15,7 +16,7 @@ const route = () => { const [, p, id] = location.hash.split('/'); return { part:
 
 function Bar({ part }: { part: number }) {
   return <header className="bar"><a href="#/">The Master Key System</a>{part > 0 && <span>Part {WORDS[part]}</span>}
-    <nav aria-label="Tools">{part > 0 && <Carry />}<Hear /><button onClick={() => openPanel({ kind: 'contents' })}>Contents</button><button onClick={() => openPanel({ kind: 'book', part: part || 1 })}>Book</button><button onClick={() => openPanel({ kind: 'search' })}>Search</button><button onClick={() => openPanel({ kind: 'notebook' })}>Notebook</button><button onClick={() => openPanel({ kind: 'glossary' })}>Glossary</button><button onClick={() => openPanel({ kind: 'settings' })}>Settings</button></nav></header>
+    <nav aria-label="Tools"><Carry /><Hear /><button onClick={() => openPanel({ kind: 'contents' })}>Contents</button><button onClick={() => openPanel({ kind: 'book', part: part || 1 })}>Book</button><button onClick={() => openPanel({ kind: 'search' })}>Search</button><button onClick={() => openPanel({ kind: 'notebook' })}>Notebook</button><button onClick={() => openPanel({ kind: 'glossary' })}>Glossary</button><button onClick={() => openPanel({ kind: 'settings' })}>Settings</button></nav></header>
 }
 function Hear() { const [on, set] = useState(sound.on); return <button aria-pressed={on} onClick={() => set(sound.toggle())}>{on ? 'Sound on' : 'Sound'}</button> }
 function Carry() {
@@ -25,13 +26,14 @@ function Carry() {
   return <button className={`carry ${d}`} title="Moves by itself at reading pace. It waits at each activity and stops when you scroll." onClick={() => e.setDrift(d === 'on' ? 'off' : 'on')}>{d === 'on' ? 'Stop' : d === 'wait' ? 'Carry on' : 'Carry me'}</button>
 }
 export function App() {
-  const canvas = useRef<HTMLCanvasElement>(null), s = useSaved(), [at, set] = useState(route), [ready, setReady] = useState(false), [ok, setOk] = useState(true), moved = useRef(false), [have, setHave] = useState(0), [crawl, setCrawl] = useState(false)
+  const canvas = useRef<HTMLCanvasElement>(null), s = useSaved(), [at, set] = useState(route), [ready, setReady] = useState(false), [ok, setOk] = useState(true), moved = useRef(false), [have, setHave] = useState(0), [crawl, setCrawl] = useState(false), [still, setStill] = useState(() => s.still ?? systemStill())
   useLayoutEffect(() => { const st = openEngine(canvas.current!); setOk(st.ok); document.documentElement.classList.toggle('flat', !st.ok); setReady(true); st.onCrawl = () => setCrawl(true) }, [])
   useEffect(() => { const f = () => { moved.current = true; openPanel(null); set(route()) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   useEffect(() => {
-    const q = matchMedia('(prefers-reduced-motion: reduce)'), f = () => { const v = s.still ?? (crawl || systemStill()); getEngine()?.setStill(v); document.documentElement.classList.toggle('still', v) }
+    const q = matchMedia('(prefers-reduced-motion: reduce)'), f = () => { const v = s.still ?? (crawl || systemStill()); getEngine()?.setStill(v); setStill(v); document.documentElement.classList.toggle('still', v) }
     f(); q.addEventListener('change', f); return () => q.removeEventListener('change', f)
   }, [s.still, ready, crawl])
+  useEffect(() => { const e = getEngine(); if (e) e.pace = s.pace }, [s.pace, ready])
   useEffect(() => { document.documentElement.style.fontSize = `${s.text * 100}%` }, [s.text])
   useEffect(() => { const h = document.documentElement.classList; let t = 0; const f = () => { h.add('awake'); clearTimeout(t); t = window.setTimeout(() => h.remove('awake'), 2600) }; addEventListener('pointermove', f, { passive: true }); return () => removeEventListener('pointermove', f) }, [])
   useEffect(() => { let live = true; const n = at.part; if (!n) { setHave(0); return } void fetchPart(n).then(() => { if (live) setHave(PARTS[n] ? n : 0) }); void fetchPart(n + 1); return () => { live = false } }, [at.part])
@@ -45,5 +47,5 @@ export function App() {
     <canvas ref={canvas} aria-hidden="true" />
     {!ok && <p className="notice">This browser cannot draw the moving pictures, so you are seeing the text alone. The lessons, questions and exercises are complete without them.</p>}
     {crawl && s.still === null && <p className="slow" role="status">This device draws the places slowly, so they are standing still. You can start them moving in Settings.</p>}
-    <Bar part={c ? at.part : 0} />{ready && (c ? <Chapter key={at.part} c={c} /> : at.part >= 1 && at.part <= 24 ? <main className="blank"><h1 tabIndex={-1}>Part {WORDS[at.part]}</h1></main> : <Cover />)}<Panels /></>
+    <Bar part={c ? at.part : 0} /><Flow.Provider value={ok && !still && s.words !== 'page'}>{ready && (c ? <Chapter key={at.part} c={c} /> : at.part >= 1 && at.part <= 24 ? <main className="blank"><h1 tabIndex={-1}>Part {WORDS[at.part]}</h1></main> : <Cover />)}</Flow.Provider><Panels /></>
 }

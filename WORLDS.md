@@ -18,6 +18,18 @@ How each part becomes a place you are inside, and how the whole holds attention.
 
 Shared instruments: **breath** (10 s light cycle), **sound** (generated, per world, off until asked for), **carry me** (the journey moves by itself at reading pace, waits at each activity, stops at a touch), **sitting** (when the exercise timer runs, all words leave and you are simply in the place).
 
+## Reading along
+
+Words are read a phrase at a time, at one height on the screen, at the speed of the scroll (`src/read`).
+
+- `phrases.ts` breaks each sentence where a voice would. No word is dropped, added or moved; a test compares every passage.
+- `Reader.ts` lights the phrase you are on. The phrases before and after stay visible, because looking back and looking ahead are part of understanding what you read. We never flash single words.
+- `manner.ts` gives each world its own way for words to arrive: up through water, along a belt, round like a clock hand, open like a flower.
+- One turn of the wheel or one arrow key is about one phrase; the space bar goes to the next sentence. Sound, when it is on, plays one soft note as a phrase arrives, at most about one a second, and the light answers with it.
+- Settings offers whole pages instead, and still pictures always use them.
+
+The cover is the door that Part One ends at. You look through its keyhole at all 24 places, and then it opens. The views in `public/worlds` are photographs of the places themselves.
+
 ## The worlds
 
 | Part | World | You are | Light and colour | Words | Your hand |

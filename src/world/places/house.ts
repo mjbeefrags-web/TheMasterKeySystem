@@ -88,6 +88,6 @@ export default class House extends Traced {
   /** Drafted left to right, and rubbed out the same way. */
   words({ go }: Phase) {
     const a = clamp(1 + go) * 100, b = clamp(go) * 100
-    return { opacity: Math.abs(go) >= 0.999 ? 0 : 1, transform: 'none', clip: `inset(-20% ${go < 0 ? 104 - a * 1.12 : -12}% -20% ${go > 0 ? -8 + b * 1.12 : -12}%)` }
+    return { opacity: Math.abs(go) >= 0.999 ? 0 : 1, transform: '', clip: `inset(-20% ${go < 0 ? 104 - a * 1.12 : -12}% -20% ${go > 0 ? -8 + b * 1.12 : -12}%)` }
   }
 }
